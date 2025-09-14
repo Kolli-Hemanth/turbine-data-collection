@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Turbine Data Collection</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      background: #f5f5f5;
+      text-align: center;
+      padding: 20px;
+    }
+    h1 {
+      margin-bottom: 20px;
+      color: #333;
+    }
+    /* Grid layout for turbine list */
+    #turbineList {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 15px;
+      padding: 0;
+      list-style: none;
+      margin-top: 20px;
+    }
+    .turbineItem {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+    }
+    a, button {
+      display: inline-block;
+      padding: 12px 20px;
+      background: #0078d7;
+      color: white;
+      text-decoration: none;
+      border-radius: 8px;
+      transition: background 0.3s;
+      border: none;
+      cursor: pointer;
+      flex-grow: 1;
+      text-align: center;
+    }
+    a:hover {
+      background: #005bb5;
+    }
+    .deleteBtn {
+      background: #dc3545;
+      padding: 8px 12px;
+      flex-grow: 0;
+      display: none; /* hidden by default */
+    }
+    .deleteBtn:hover {
+      background: #a71d2a;
+    }
+
+    /* Floating bottom-right action buttons */
+    #actionButtons {
+      position: fixed;
+      bottom: 20px;
+      right: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    #addBtn {
+      background: #28a745;
+    }
+    #addBtn:hover {
+      background: #1c7c31;
+    }
+    #logoutBtn {
+      background: #dc3545;
+      display: none;
+    }
+    #logoutBtn:hover {
+      background: #a71d2a;
+    }
+
+    /* Popup common */
+    .popup {
+      display: none;
+      position: fixed;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      background: white;
+      padding: 20px;
+      border-radius: 12px;
+      box-shadow: 0 5px 20px rgba(0,0,0,0.2);
+      width: 300px;
+      z-index: 1000;
+    }
+    .popup input {
+      width: 100%;
+      padding: 8px;
+      margin: 8px 0;
+      border: 1px solid #ccc;
+      border-radius: 6px;
+    }
+    .popup button {
+      width: 48%;
+      margin: 5px 1%;
+    }
+
+    /* Overlay */
+    #overlay {
+      display: none;
+      position: fixed;
+      top: 0; left: 0;
+      width: 100%; height: 100%;
+      background: rgba(0,0,0,0.4);
+      z-index: 500;
+    }
+  </style>
+</head>
+<body>
+  <h1>Turbine Data Collection</h1>
+
+  <ul id="turbineList"></ul>
+
+  <!-- Floating action buttons -->
+  <div id="actionButtons">
+    <button id="addBtn">➕ Add New Turbine</button>
+    <button id="logoutBtn">🔒 Logout</button>
+  </div>
+
+  <!-- Add Turbine Popup -->
+  <div id="popup" class="popup">
+    <h3>Add Turbine</h3>
+    <input type="text" id="turbineName" placeholder="Enter turbine name">
+    <input type="url" id="turbineLink" placeholder="Enter OneDrive link">
+    <br>
+    <button onclick="saveTurbine()">Save</button>
+    <button onclick="closePopup()">Cancel</button>
+  </div>
+
+  <!-- Password Popup -->
+  <div id="passwordPopup" class="popup">
+    <h3>Admin Login</h3>
+    <input type="password" id="passwordInput" placeholder="Enter password">
+    <br>
+    <button onclick="checkPassword()">Login</button>
+    <button onclick="closePasswordPopup()">Cancel</button>
+  </div>
+
+  <!-- Overlay -->
+  <div id="overlay"></div>
+
+  <script>
+    const turbineList = document.getElementById("turbineList");
+    const popup = document.getElementById("popup");
+    const passwordPopup = document.getElementById("passwordPopup");
+    const overlay = document.getElementById("overlay");
+    const addBtn = document.getElementById("addBtn");
+    const logoutBtn = document.getElementById("logoutBtn");
+
+    // Password (change if needed)
+    const adminPassword = "turbine123";  
+    let isAuthenticated = false; 
+
+    // Load saved turbines from localStorage
+    let turbines = JSON.parse(localStorage.getItem("turbines")) || [];
+
+    function renderTurbines() {
+      turbineList.innerHTML = "";
+      turbines.forEach((turbine, index) => {
+        let li = document.createElement("li");
+        li.classList.add("turbineItem");
+
+        let a = document.createElement("a");
+        a.href = turbine.link;
+        a.textContent = turbine.name;
+        a.target = "_blank";
+
+        let delBtn = document.createElement("button");
+        delBtn.textContent = "❌";
+        delBtn.classList.add("deleteBtn");
+        delBtn.onclick = () => deleteTurbine(index);
+
+        li.appendChild(a);
+        li.appendChild(delBtn);
+        turbineList.appendChild(li);
+      });
+
+      toggleDeleteButtons();
+    }
+
+    function openPopup() {
+      if (!isAuthenticated) {
+        openPasswordPopup();
+      } else {
+        showPopup(popup);
+      }
+    }
+
+    function closePopup() {
+      hidePopup(popup);
+      document.getElementById("turbineName").value = "";
+      document.getElementById("turbineLink").value = "";
+    }
+
+    function saveTurbine() {
+      const name = document.getElementById("turbineName").value.trim();
+      const link = document.getElementById("turbineLink").value.trim();
+      if (name && link) {
+        turbines.push({ name, link });
+        localStorage.setItem("turbines", JSON.stringify(turbines));
+        renderTurbines();
+        closePopup();
+      } else {
+        alert("Please fill in both fields.");
+      }
+    }
+
+    function deleteTurbine(index) {
+      turbines.splice(index, 1);
+      localStorage.setItem("turbines", JSON.stringify(turbines));
+      renderTurbines();
+    }
+
+    // Show/hide delete buttons based on login
+    function toggleDeleteButtons() {
+      const deleteButtons = document.querySelectorAll(".deleteBtn");
+      deleteButtons.forEach(btn => {
+        btn.style.display = isAuthenticated ? "inline-block" : "none";
+      });
+    }
+
+    // Password popup functions
+    function openPasswordPopup(action=null) {
+      showPopup(passwordPopup);
+    }
+
+    function closePasswordPopup() {
+      hidePopup(passwordPopup);
+      document.getElementById("passwordInput").value = "";
+    }
+
+    function checkPassword() {
+      const enteredPassword = document.getElementById("passwordInput").value;
+      if (enteredPassword === adminPassword) {
+        isAuthenticated = true;
+        logoutBtn.style.display = "inline-block"; // show logout
+        closePasswordPopup();
+        toggleDeleteButtons();
+        showPopup(popup);
+      } else {
+        alert("Incorrect password! Access denied.");
+      }
+    }
+
+    // Logout
+    function logout() {
+      isAuthenticated = false;
+      logoutBtn.style.display = "none"; // hide logout
+      toggleDeleteButtons();
+      alert("You have been logged out.");
+    }
+
+    // Generic popup handlers
+    function showPopup(element) {
+      element.style.display = "block";
+      overlay.style.display = "block";
+    }
+
+    function hidePopup(element) {
+      element.style.display = "none";
+      overlay.style.display = "none";
+    }
+
+    addBtn.addEventListener("click", openPopup);
+    logoutBtn.addEventListener("click", logout);
+
+    renderTurbines();
+  </script>
+</body>
+</html>
